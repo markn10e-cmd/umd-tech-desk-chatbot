@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Troubleshoot common UMD student technology problems with steps from official campus guides.">
+  <meta name="theme-color" content="#e21833">
+  <title>Tech Desk Chatbot | UMD Student Project</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="knowledge.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="mark" aria-hidden="true"><i class="bubble-icon"></i></span>
+        <div><strong>Tech Desk</strong><span>University of Maryland student project</span></div>
+      </div>
+      <a class="header-link" href="https://itsupport.umd.edu/itsupport" target="_blank" rel="noopener">UMD IT Service Desk</a>
+    </div>
+  </header>
+  <main class="container">
+    <section class="hero" aria-labelledby="page-title">
+      <div class="hero-content">
+        <h1 id="page-title">Tech Desk Chatbot</h1>
+        <p>Get step-by-step help with printing, Wi-Fi, campus accounts, and more.</p>
+      </div>
+      <div class="hero-art" aria-hidden="true"><div class="large-bubble"><span></span><span></span><span></span></div><div class="small-bubble"><span></span><span></span></div></div>
+    </section>
+    <div class="layout">
+      <section class="chat panel" aria-labelledby="chat-title">
+        <div class="panel-heading chat-heading">
+          <span class="avatar" aria-hidden="true"><i class="bubble-icon"></i></span>
+          <div><h2 id="chat-title">Chat with Tech Desk</h2><p>Guided troubleshooting</p></div>
+          <button class="reset" id="reset" type="button" hidden>Start over</button>
+        </div>
+        <div class="chat-body">
+          <div id="conversation" role="log" aria-label="Troubleshooting conversation" aria-live="polite">
+            <div class="message bot"><p>Hi! What tech problem can I help you with today?</p></div>
+          </div>
+          <div id="interaction"></div>
+          <p class="privacy" id="privacy">Your chat stays on this page. Keep passwords and verification codes private.</p>
+          <noscript><p>Enable JavaScript to use the chatbot, or contact the <a href="https://itsupport.umd.edu/itsupport">UMD IT Service Desk</a>.</p></noscript>
+        </div>
+      </section>
+      <aside class="sidebar" aria-label="Topics and support">
+        <section class="panel topics-panel" aria-labelledby="topics-title">
+          <h2 id="topics-title">Common topics</h2>
+          <p>Pick a topic to get started.</p>
+          <div id="topics" class="topic-grid"></div>
+        </section>
+        <section class="panel support-panel" aria-labelledby="support-title">
+          <span class="support-icon" aria-hidden="true">?</span>
+          <div><h2 id="support-title">Need a person?</h2>
+          <p>Connect with the UMD IT Service Desk.</p>
+          <a href="https://itsupport.umd.edu/itsupport" target="_blank" rel="noopener">Open support portal</a>
+          <a class="phone" href="tel:+13014051500">301-405-1500</a></div>
+        </section>
+        <details class="panel sources-panel">
+          <summary>Official troubleshooting guides</summary>
+          <ul id="source-list"></ul>
+        </details>
+      </aside>
+    </div>
+    <footer>University of Maryland student project <span aria-hidden="true">·</span> Based on UMD IT and UMD Libraries guides</footer>
+  </main>
+</body>
+</html>
