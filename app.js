@@ -6,8 +6,9 @@ const reset = document.querySelector("#reset");
 const topicGrid = document.querySelector("#topics");
 const greeting = "Hi! What tech problem can I help you with today?";
 const problemExample = "For example, I sent a print job at McKeldin, but nothing came out.";
-const icons = { print: "▤", wifi: "◔", user: "♙", shield: "◈", book: "▣", more: "···" };
-const state = { topic: null, description: "", detail: "", fix: null };
+const icons = { print: "▤", wifi: "◔", user: "♙", shield: "◈", book: "▣", mail: "✉", vpn: "⌁", zoom: "▸", more: "···" };
+let issue = null;
+let nextIssueId = 0;
 
 function node(tag, text, className) {
   const element = document.createElement(tag);
@@ -78,92 +79,161 @@ function textForm({ label, placeholder, submit, handler }) {
   return form;
 }
 
-function chooseTopic(topic, description = "") {
-  state.topic = topic;
-  state.description = description;
-  state.detail = "";
-  state.fix = null;
-  conversation.replaceChildren();
-  say(greeting);
-  say(description || topics[topic].label, "user", "You");
-  reset.hidden = false;
+function messageForm(label, placeholder, submit, handler, controls = []) {
+  const form = textForm({ label, placeholder, submit, handler });
+  interaction.replaceChildren();
+  if (controls.length) {
+    const choices = node("div", "", "choices");
+    choices.append(...controls);
+    interaction.append(choices);
+    form.style.marginTop = "1rem";
+  }
+  interaction.append(form);
+  return form;
+}
+
+function setActiveTopic(topic) {
   for (const item of topicGrid.children) {
     item.setAttribute("aria-pressed", String(item.dataset.topic === topic));
   }
-  showQuestion(topic);
+}
+
+function askForIssue(prompt, focus = false) {
+  issue = null;
+  setActiveTopic(null);
+  if (prompt) say(prompt);
+  const form = messageForm("Describe your issue", problemExample, "Create Summary", describeIssue);
+  if (focus) form.querySelector("textarea").focus();
+}
+
+function describeIssue(description, topic = null) {
+  issue = {
+    id: ++nextIssueId,
+    description,
+    topic: null,
+    details: [],
+    suggested: new Set(),
+    waitingForOutcome: false,
+    handoff: null
+  };
+  reset.hidden = false;
+  say(description, "user", "You");
+  if (topic && topic !== "other") {
+    showQuestion(topic);
+    return;
+  }
+  findTopic(description);
+}
+
+function findTopic(text) {
+  const ranked = rankTopics(text);
+  if (!ranked.length) {
+    setActiveTopic("other");
+    const prompt = issue.details.length
+      ? "I don’t have a matching UMD guide for those details yet. Tell me the service name or exact error, or contact the Service Desk."
+      : "What device or campus service is involved, and what happens when you try to use it?";
+    focusContent(say(prompt));
+    renderReply([
+      button("Contact the Service Desk", "secondary", showHandoff)
+    ]);
+    return;
+  }
+  const [first, second] = ranked;
+  if (second && second[1] >= 5 && first[1] - second[1] <= 1) {
+    setActiveTopic(null);
+    focusContent(say("Is the main issue with " + topics[first[0]].label + " or " + topics[second[0]].label + "?"));
+    renderReply([first, second].map(([topic]) => button(topics[topic].label, "choice", () => showQuestion(topic))));
+    return;
+  }
+  showQuestion(first[0]);
 }
 
 function showQuestion(topic) {
-  const question = say(topics[topic].question, "bot", "Issue summary · " + topics[topic].label);
-  const choices = node("div", "", "choices");
-  if (topic === "other") {
-    for (const [id, info] of Object.entries(topics)) {
-      if (id !== "other") choices.append(button(info.label, "choice", () => chooseTopic(id, state.description)));
-    }
-    choices.append(button("Something else", "choice", showMiscPrompt));
-  } else {
-    for (const [id, label] of topics[topic].choices) {
-      choices.append(button(label, "choice", () => showFix(id, label)));
-    }
-    choices.append(button("Something else", "choice", () => {
-      const form = interaction.querySelector("form");
-      form.querySelector("textarea").focus();
-    }));
-  }
-  const form = textForm({
-    label: "Or type your answer",
-    placeholder: topic === "printing" ? "For example, the second-floor printer at McKeldin. I sent the document, but nothing came out." : "Tell me what happened.",
-    submit: "Send answer",
-    handler: handleDetail
-  });
-  interaction.replaceChildren(choices, form);
-  form.style.marginTop = "1rem";
-  focusContent(question);
-}
-
-function showMiscPrompt() {
-  const prompt = say("Tell me what happened, or continue to the Service Desk for more help.");
-  const form = textForm({
-    label: "Add a detail",
-    placeholder: "Include the device or campus service and what went wrong.",
-    submit: "Send answer",
-    handler: handleDetail
-  });
-  const desk = button("Continue to the Service Desk", "secondary", showHandoff);
-  interaction.replaceChildren(form, desk);
-  desk.style.marginTop = ".7rem";
+  issue.topic = topic;
+  setActiveTopic(topic);
+  const { label, question, choices } = topics[topic];
+  const prompt = say(question, "bot", "Issue summary · " + label);
+  const controls = choices.filter(([id]) => canSuggest(id)).map(([id, answer]) =>
+    button(answer, "choice", () => chooseFix(id, answer))
+  );
+  controls.push(button("Something else", "choice", focusReply));
+  renderReply(controls, topic === "printing"
+    ? "For example, the second-floor printer at McKeldin. I sent the document, but nothing came out."
+    : "Tell me what happened.");
   focusContent(prompt);
 }
 
-function handleDetail(detail) {
-  if (state.topic === "other") {
-    const topic = classify(detail);
-    if (topic !== "other") {
-      chooseTopic(topic, [state.description, detail].filter(Boolean).join("\n"));
+function focusReply() {
+  interaction.querySelector("textarea").focus();
+}
+
+function renderReply(controls = [], placeholder = "Tell me what happened, or ask about another issue.") {
+  return messageForm("Your reply", placeholder, "Send", handleReply, controls);
+}
+
+function canSuggest(id) {
+  return !issue.suggested.has(id) && !(id === "release" && issue.suggested.has("mckeldin"));
+}
+
+function chooseFix(id, answer) {
+  say(answer, "user", "You");
+  issue.details.push(answer);
+  showFix(id);
+}
+
+function handleReply(detail) {
+  if (issue.waitingForOutcome) {
+    const normalized = detail.trim().toLowerCase().replace(/[’‘]/g, "'").replace(/\bdidnt\b/g, "didn't").replace(/[.!?]+$/, "");
+    if (/^(?:no|nope)(?:[,\s]+(?:it )?(?:still )?(?:did(?:n't| not) (?:fix(?: (?:it|(?:the )?problem))?|work)|isn't working|need help|i still need help))?$|^(?:(?:it|that) )?(?:did(?:n't| not) (?:fix(?: (?:it|(?:the )?problem))?|work)|still (?:doesn't work|isn't working))$/.test(normalized)) {
+      recordOutcome(false, detail);
       return;
     }
-  } else {
-    const fix = matchDetail(state.topic, detail, state.description);
-    if (fix) {
-      showFix(fix, detail);
+    if (/^(?:yes|yeah|yep)(?:[,\s]+(?:it worked|it fixed (?:it|the problem)|it's fixed|fixed))?$|^(?:it (?:worked|fixed (?:it|the problem))|it(?: is|'s) fixed|(?:problem )?fixed|fixed (?:the )?problem|that worked)$/.test(normalized)) {
+      recordOutcome(true, detail);
       return;
     }
   }
-  state.detail = detail;
+
+  const retry = issue.suggested.size > 0;
+  const currentFix = issue.topic && matchDetail(issue.topic, detail, issue.description, retry);
+  const ranked = rankTopics(detail);
+  const [best, next] = ranked;
+  const current = ranked.find(([topic]) => topic === issue.topic);
+  if (issue.topic && best && best[0] !== issue.topic && best[1] >= 5 && best[1] >= (next?.[1] || 0) + 2 &&
+      best[1] >= (current?.[1] || 0) + 2 &&
+      (!currentFix || (retry && best[1] >= 9))) {
+    if (retry) {
+      describeIssue(detail);
+    } else {
+      say(detail, "user", "You");
+      issue.details.push(detail);
+      findTopic(detail);
+    }
+    return;
+  }
+
   say(detail, "user", "You");
-  const reply = say("The guides don’t cover that exact situation. The Service Desk can take a closer look.");
-  interaction.replaceChildren(
-    button("Continue to the Service Desk", "primary", showHandoff),
-    button("Choose another topic", "secondary", () => chooseTopic("other", state.description))
-  );
-  focusContent(reply);
+  issue.details.push(detail);
+  issue.waitingForOutcome = false;
+  if (!issue.topic) {
+    findTopic(ranked.length ? detail : [issue.description, ...issue.details].join(" "));
+    return;
+  }
+  if (currentFix && canSuggest(currentFix)) {
+    showFix(currentFix);
+  } else if (retry) {
+    askForNextDetail(currentFix ? "We already covered that step. What happened when you tried it?" : "What do you see now? The exact error or what changed can help narrow it down.");
+  } else {
+    focusContent(say("I need one more detail to find the right step."));
+    renderReply(topics[issue.topic].choices.map(([id, answer]) => button(answer, "choice", () => chooseFix(id, answer)))
+      .concat(button("Contact the Service Desk", "secondary", showHandoff)));
+  }
 }
 
-function showFix(id, detail) {
-  state.detail = detail;
-  state.fix = id;
+function showFix(id) {
+  issue.suggested.add(id);
+  issue.waitingForOutcome = true;
   const fix = fixes[id];
-  say(detail, "user", "You");
   const card = node("section", "", "result");
   card.append(node("h3", fix.title));
   const steps = node("ol");
@@ -175,39 +245,76 @@ function showFix(id, detail) {
   card.append(references);
   conversation.append(card);
   say("Did this fix the problem?");
-  const choices = node("div", "", "choices");
-  choices.append(
-    button("Yes, it’s fixed", "primary", () => {
-      say("Yes, it’s fixed", "user", "You");
-      focusContent(say("Glad it’s fixed. This chat is complete."));
-      interaction.replaceChildren(button("Start a new chat", "secondary", () => start(true)));
-    }),
-    button("No, I still need help", "secondary", () => {
-      say("No, I still need help", "user", "You");
-      showHandoff();
-    })
-  );
-  interaction.replaceChildren(choices);
+  renderReply([
+    button("Yes, it’s fixed", "primary", () => recordOutcome(true, "Yes, it’s fixed")),
+    button("No, I still need help", "secondary", () => recordOutcome(false, "No, I still need help")),
+    button("Contact the Service Desk", "secondary", showHandoff)
+  ]);
   focusContent(card);
 }
 
+function recordOutcome(resolved, reply) {
+  say(reply, "user", "You");
+  issue.details.push(reply);
+  issue.waitingForOutcome = false;
+  if (resolved) {
+    askForIssue("Glad that worked. What else can I help you with?", true);
+    return;
+  }
+  const question = {
+    printing: "Can you see your document in the print queue, or is the job missing?",
+    wifi: "Is SecureW2 opening, or are you stuck before you can get online?",
+    account: "Were you able to use your recovery email or phone?",
+    duo: "What happens at the Duo prompt? Do you see another way to verify?",
+    canvas: "What do you see when you open the course or check All Courses?",
+    mail: "What happens when you open TERPmail or try to sign in?",
+    vpn: "Where does GlobalProtect stop, and what error do you see?",
+    zoom: "Is Zoom stuck at sign-in, or are you in the meeting with an audio issue?"
+  };
+  askForNextDetail(question[issue.topic] || "What happened after you tried the step?");
+}
+
+function askForNextDetail(question) {
+  const alternatives = nextChoices(issue.topic, issue.suggested);
+  const controls = alternatives.map(([id, answer]) => button(answer, "choice", () => chooseFix(id, answer)));
+  controls.push(
+    button("Contact the Service Desk", "secondary", showHandoff),
+    button("Ask about another issue", "secondary", () => askForIssue("What else can I help you with?", true))
+  );
+  focusContent(say(question));
+  renderReply(controls);
+}
+
 function showHandoff() {
+  const summary = [
+    "Topic: " + (issue.topic ? topics[issue.topic].label : "Something else"),
+    "Problem: " + issue.description,
+    issue.details.length && "Follow-up details:\n" + issue.details.map(detail => "- " + detail).join("\n"),
+    issue.suggested.size && "Suggested steps:\n" + Array.from(issue.suggested, id => "- " + fixes[id].title).join("\n")
+  ].filter(Boolean).join("\n\n");
+
+  if (!issue.handoff) issue.handoff = makeHandoff(issue.id);
+  const { card, field, status, lastSummary } = issue.handoff;
+  if (field.value === lastSummary) {
+    field.value = summary;
+    issue.handoff.lastSummary = summary;
+  }
+  status.textContent = "";
+  conversation.append(card);
+  focusContent(card);
+}
+
+function makeHandoff(id) {
   const card = node("section", "", "result handoff");
   card.append(
     node("h3", "Continue with the UMD IT Service Desk"),
-    node("p", "Review and copy this summary. Paste it into a support request or use it when you call.")
+    node("p", "Review and copy this summary to include in a support request. You can keep chatting below.")
   );
   const label = node("label", "Support summary", "form-title");
-  label.htmlFor = "handoff-summary";
+  label.htmlFor = "handoff-summary-" + id;
   label.style.marginTop = ".75rem";
   const field = node("textarea");
-  field.id = "handoff-summary";
-  field.value = [
-    "Topic: " + topics[state.topic].label,
-    state.description && "Problem: " + state.description,
-    state.detail && "Details: " + state.detail,
-    state.fix && "Suggested fix: " + fixes[state.fix].title + " (issue unresolved)"
-  ].filter(Boolean).join("\n");
+  field.id = label.htmlFor;
   const actions = node("div", "", "form-actions");
   const status = node("p", "", "copy-status");
   status.setAttribute("role", "status");
@@ -226,29 +333,17 @@ function showHandoff() {
     link({ label: "Call 301-405-1500", url: "tel:+13014051500" }, "secondary")
   );
   card.append(label, field, actions, status);
-  conversation.append(card);
-  interaction.replaceChildren();
-  focusContent(card);
+  return { card, field, status, lastSummary: "" };
 }
 
 function start(focus) {
-  Object.assign(state, { topic: null, description: "", detail: "", fix: null });
   conversation.replaceChildren();
-  say(greeting);
   reset.hidden = true;
-  for (const entry of topicGrid.children) entry.setAttribute("aria-pressed", "false");
-  const form = textForm({
-    label: "Describe your issue",
-    placeholder: problemExample,
-    submit: "Create Summary",
-    handler: (description) => chooseTopic(classify(description), description)
-  });
-  interaction.replaceChildren(form);
-  if (focus) form.querySelector("textarea").focus();
+  askForIssue(greeting, focus);
 }
 
 for (const [topic, info] of Object.entries(topics)) {
-  const shortcut = button("", "topic", () => chooseTopic(topic));
+  const shortcut = button("", "topic", () => describeIssue(info.label, topic));
   shortcut.dataset.topic = topic;
   shortcut.setAttribute("aria-pressed", "false");
   const icon = node("span", icons[info.icon], "topic-icon");
