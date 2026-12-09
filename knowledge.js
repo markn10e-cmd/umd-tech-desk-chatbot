@@ -5,6 +5,12 @@ const guide = (label, url) => ({ label, url });
 
 const guides = {
   wifi: guide("UMD IT · Connect to eduroam", article("KB0011963")),
+  wifiMac: guide("UMD IT · eduroam on macOS", article("KB0018549")),
+  wifiWindows: guide("UMD IT · eduroam on Windows", article("KB0018558")),
+  wifiIOS: guide("UMD IT · eduroam on iPhone or iPad", article("KB0018559")),
+  wifiAndroid: guide("UMD IT · eduroam on Android", article("KB0018590")),
+  wifiChromeOS: guide("UMD IT · eduroam on Chromebook", article("KB0018573")),
+  wifiLinux: guide("UMD IT · eduroam on Linux", article("KB0020845")),
   reconnect: guide("UMD Engineering IT · Troubleshoot eduroam", "https://ask.eng.umd.edu/108840"),
   print: guide("UMD Libraries · How do I print?", "https://umd.libanswers.com/faq/66289"),
   floor: guide("UMD Registrar · McKeldin second-floor facilities", "https://registrar.umd.edu/sites/default/files/2025-03/reg-guide-2025-26.pdf#page=31"),
@@ -356,6 +362,188 @@ const fixes = {
   }
 };
 
+const printQueueQuestion = "What did you see at the print station?";
+
+const printQueueAnswers = [
+  {
+    label: "Job is listed",
+    steps: [
+      "Check the box beside your job and press Print.",
+      "If you can see the job but this printer is jammed or unavailable, use a different UMD Libraries print station. The library printers share a queue."
+    ],
+    source: guides.print
+  },
+  {
+    label: "Card or balance error",
+    steps: [
+      "Open the Terrapin Express guide and check that your account is active and funded.",
+      "Use the UMD ID tied to that account at the print station, then look for the existing job before sending another copy."
+    ],
+    source: guides.funds
+  }
+];
+
+function printQueueWalkthrough(location, quick) {
+  return {
+    quick,
+    steps: [
+      "At an available UMD Libraries print station, swipe the UMD ID linked to your Terrapin Express account.",
+      "Look for the job name you entered when you sent the document. If you see a different person’s job, leave it alone."
+    ],
+    question: printQueueQuestion,
+    answers: [
+      printQueueAnswers[0],
+      {
+        label: "Job is missing",
+        steps: [
+          "Open the document " + location + ". Select the library printer and give the job a name you’ll recognize.",
+          "Return to the print station, swipe your UMD ID, select that job, and press Print. If it still doesn’t appear, tell me what happened when you sent it."
+        ],
+        source: guides.print
+      },
+      printQueueAnswers[1]
+    ]
+  };
+}
+
+const wifiDeviceAnswers = [
+  {
+    label: "Mac",
+    steps: [
+      "Open the UMD macOS guide below. Follow its setup link and download the SecureW2 mobile configuration profile.",
+      "Open the downloaded profile. In System Settings, go to Device Management and open Profiles. Select the UMD eduroam profile and complete the installation prompts.",
+      "On campus, open the Wi-Fi menu and select eduroam. If the profile isn’t listed, use the screenshots in the UMD guide to check where setup stopped."
+    ],
+    source: guides.wifiMac
+  },
+  {
+    label: "Windows",
+    steps: [
+      "Open the UMD Windows guide below. Follow its setup link, download the SecureW2 installer, and open it from Downloads.",
+      "Complete the installer prompts. When UMD’s sign-in page opens, authenticate with your Directory ID. Wait for setup to finish.",
+      "Open the Wi-Fi list on the taskbar, select eduroam, and select Connect. If the installer asks for administrator access you don’t have, contact the Service Desk."
+    ],
+    source: guides.wifiWindows
+  },
+  {
+    label: "iPhone or iPad",
+    steps: [
+      "Open the UMD iPhone and iPad guide below in Safari and use its setup link to sign in and download the profile.",
+      "Open Settings, tap Profile Downloaded, and follow the prompts to install the UMD profile. Your device may ask for its passcode.",
+      "In Settings, open Wi-Fi and tap eduroam. If you don’t see Profile Downloaded, check that Safari finished the download."
+    ],
+    source: guides.wifiIOS
+  },
+  {
+    label: "Android",
+    steps: [
+      "Use the UMD Android guide below to open SecureW2 in Google Play. Install the app, open it, and sign in through UMD.",
+      "Follow the prompts and save the network when prompted.",
+      "In Settings, open Network & internet, then Internet. Check that eduroam shows as connected, or tap it to connect."
+    ],
+    source: guides.wifiAndroid
+  },
+  {
+    label: "Chromebook",
+    steps: [
+      "Use the setup link in UMD’s Chromebook guide and follow its Chrome Web Store instructions for the setup extension.",
+      "Return to the setup page, sign in through UMD, and download SecureW2.onc. Use the Import ONC File control shown in the guide to select the downloaded file.",
+      "On campus, open the Chromebook Wi-Fi list and select eduroam."
+    ],
+    source: guides.wifiChromeOS
+  },
+  {
+    label: "Linux",
+    steps: [
+      "Open the Linux guide below. Select Linux on UMD’s network setup page and download the SecureW2 joining script from the guide.",
+      "Follow the guide’s terminal instructions from the download directory, then complete the setup prompts.",
+      "On campus, select eduroam in your network settings. If the script stops, tell me the error it shows."
+    ],
+    source: guides.wifiLinux
+  }
+];
+
+const wifiWalkthrough = {
+  quick: "Get online using umd-guest, cellular data, or a hotspot so you can open UMD’s SecureW2 setup.",
+  steps: ["Use that connection to open the setup guide. Select your device below for the next steps."],
+  question: "Which device are you connecting to eduroam?",
+  answers: wifiDeviceAnswers
+};
+
+const duoWalkthrough = {
+  quick: "Check whether you still have a working Duo device or another enrolled way to verify your sign-in.",
+  steps: [
+    "If you’re setting up a new phone, install Duo Mobile from your phone’s app store.",
+    "When you reach the UMD Duo prompt, open Other options if you need to see the verification methods available to you."
+  ],
+  question: "Can you still verify your Duo sign-in?",
+  answers: [
+    {
+      label: "Yes, I have a working method",
+      steps: [
+        "Open UMD Account Management and sign in with the method that still works.",
+        "Open My Security. Under Duo Devices, choose Add a device, enter the phone’s details, and submit.",
+        "Follow the activation prompts on your new phone. Check that you can verify with it before removing your old device."
+      ],
+      source: guides.duo
+    },
+    {
+      label: "Same number and I see Phone call",
+      steps: [
+        "From the Duo prompt, open Other options and choose Manage devices.",
+        "Select Phone call to verify with your enrolled number, then choose I have a new phone for that device.",
+        "Follow the activation instructions. If Phone call isn’t available, use the Service Desk option."
+      ],
+      source: guides.newPhone
+    },
+    {
+      label: "No working verification method",
+      steps: [
+        "If you can’t use any method in Other options, contact the UMD IT Service Desk to recover access.",
+        "Tell them whether you replaced or lost the phone and whether you kept the same number. Keep passwords and verification codes out of the chat and support summary."
+      ],
+      source: guides.contact
+    }
+  ]
+};
+
+const libraryComputer = "on a library computer";
+const walkthroughs = {
+  mckeldin: printQueueWalkthrough("on a second-floor desktop at McKeldin", "Check the print queue before sending the document again."),
+  release: printQueueWalkthrough(libraryComputer, "Check whether your job is already waiting at the print station."),
+  printAnother: printQueueWalkthrough(libraryComputer, "If your job is listed but this printer won’t print it, try another library print station."),
+  firstPrint: {
+    ...printQueueWalkthrough(libraryComputer, "Open your document on a library computer and give the print job a name you’ll recognize."),
+    steps: [
+      "Sign in to a library computer with your Directory ID and open your document.",
+      "Send the document to the library printer. Enter a recognizable job name when prompted.",
+      "At the print station, swipe your UMD ID and look for that job name."
+    ]
+  },
+  funds: {
+    quick: "Check that your Terrapin Express account is active and has funds.",
+    steps: [
+      "Use the UMD Libraries guide below to open Terrapin Express and check your balance.",
+      "If needed, follow the guide to activate the account or add funds.",
+      "At the print station, swipe the UMD ID tied to the account. If the original job is still listed, select it and press Print."
+    ]
+  },
+  setup: wifiWalkthrough,
+  reconnect: {
+    ...wifiWalkthrough,
+    quick: "Forget the saved eduroam network and use SecureW2 to reconnect.",
+    steps: [
+      "In your device’s Wi-Fi settings, find the saved eduroam network and choose the option to forget it. If it isn’t listed, continue with setup.",
+      "Connect temporarily through umd-guest or a hotspot. Select your device below to get the SecureW2 steps."
+    ]
+  },
+  wifiConnection: wifiWalkthrough,
+  samePhone: duoWalkthrough,
+  addDevice: duoWalkthrough,
+  noDuo: duoWalkthrough,
+  duoOptions: duoWalkthrough
+};
+
 const categoryRules = {
   printing: [[/\bprint(?:s|er|ers|ing|ed)?\b|\bpharos\b|\bterrapin express\b/, 5], [/\bprint job\b|\brelease station\b|\bmckeldin\b/, 3]],
   wifi: [[/\beduroam\b|\bwi[ -]?fi\b|\bwireless\b|\bsecurew2\b/, 6], [/\binternet\b|\bnetwork\b|\bhotspot\b|\bgets? online\b/, 3]],
@@ -454,4 +642,4 @@ function matchDetail(topic, detail, initial, retry = false) {
   return null;
 }
 
-if (typeof module !== "undefined") module.exports = { rankTopics, matchDetail, nextChoices, topics, guides, fixes };
+if (typeof module !== "undefined") module.exports = { rankTopics, matchDetail, nextChoices, topics, guides, fixes, walkthroughs };

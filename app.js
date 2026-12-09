@@ -113,6 +113,7 @@ function describeIssue(description, topic = null) {
     topic: null,
     details: [],
     suggested: new Set(),
+    walkthroughAnswers: new Map(),
     waitingForOutcome: false,
     handoff: null
   };
@@ -230,15 +231,57 @@ function handleReply(detail) {
   }
 }
 
+function stepList(instructions) {
+  const list = node("ol");
+  for (const instruction of instructions) list.append(node("li", instruction));
+  return list;
+}
+
+function showWalkthrough(card, walkthrough, id, activeIssue) {
+  const firstStep = node("p", "", "quick-step");
+  firstStep.append(node("strong", "Quick first step "), document.createTextNode(walkthrough.quick));
+
+  const details = node("details", "", "walkthrough");
+  details.append(node("summary", "Walk me through it"), stepList(walkthrough.steps));
+  if (walkthrough.answers) {
+    const question = node("p", walkthrough.question, "form-title");
+    question.id = "walkthrough-question-" + activeIssue.id + "-" + id;
+    const choices = node("div", "", "choices");
+    choices.setAttribute("role", "group");
+    choices.setAttribute("aria-labelledby", question.id);
+    const answerPanel = node("div", "", "walkthrough-answer");
+    answerPanel.hidden = true;
+
+    for (const answer of walkthrough.answers) {
+      const choice = button(answer.label, "choice", () => {
+        for (const option of choices.children) {
+          option.setAttribute("aria-pressed", String(option === choice));
+        }
+        if (issue === activeIssue) activeIssue.walkthroughAnswers.set(id, answer.label);
+        answerPanel.replaceChildren(node("h4", answer.label), stepList(answer.steps), link(answer.source));
+        answerPanel.hidden = false;
+        focusContent(answerPanel.firstElementChild);
+      });
+      choice.setAttribute("aria-pressed", "false");
+      choices.append(choice);
+    }
+    details.append(question, choices, answerPanel);
+  }
+  card.append(firstStep, details);
+}
+
 function showFix(id) {
   issue.suggested.add(id);
   issue.waitingForOutcome = true;
   const fix = fixes[id];
   const card = node("section", "", "result");
   card.append(node("h3", fix.title));
-  const steps = node("ol");
-  for (const step of fix.steps) steps.append(node("li", step));
-  card.append(steps);
+  const walkthrough = walkthroughs[id];
+  if (walkthrough) {
+    showWalkthrough(card, walkthrough, id, issue);
+  } else {
+    card.append(stepList(fix.steps));
+  }
   if (fix.action) card.append(link(fix.action, "primary"));
   const references = node("div", "", "references");
   for (const source of fix.sources) references.append(link(source));
@@ -290,6 +333,8 @@ function showHandoff() {
     "Topic: " + (issue.topic ? topics[issue.topic].label : "Something else"),
     "Problem: " + issue.description,
     issue.details.length && "Follow-up details:\n" + issue.details.map(detail => "- " + detail).join("\n"),
+    issue.walkthroughAnswers.size && "Walkthrough selections:\n" +
+      Array.from(issue.walkthroughAnswers, ([id, answer]) => "- " + fixes[id].title + " — " + answer).join("\n"),
     issue.suggested.size && "Suggested steps:\n" + Array.from(issue.suggested, id => "- " + fixes[id].title).join("\n")
   ].filter(Boolean).join("\n\n");
 

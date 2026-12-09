@@ -64,6 +64,14 @@ h1, h2, h3, p { margin: 0; }
 .result { border: 1px solid var(--line); background: var(--page); border-radius: .85rem; padding: 1rem; overflow-wrap: anywhere; }
 .result ol { margin: .55rem 0 .75rem; padding-left: 1.35rem; }
 .result li + li { margin-top: .35rem; }
+.quick-step { margin: .45rem 0 .72rem; }
+.quick-step strong { display: block; }
+.walkthrough { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-bottom: .7rem; }
+.walkthrough summary { color: var(--red-hover); font-weight: 700; cursor: pointer; padding: .65rem 0; }
+.walkthrough[open] { padding-bottom: .85rem; }
+.walkthrough .choice[aria-pressed="true"] { background: var(--red-tint); border-color: var(--maryland-red); }
+.walkthrough-answer { border-left: 3px solid var(--maryland-gold); margin-top: .85rem; padding: .55rem .8rem; background: var(--paper); }
+.walkthrough-answer h4 { margin: 0; font-size: 1rem; }
 .references { display: flex; flex-direction: column; align-items: start; gap: .26rem; font-size: .88rem; }
 .result > .primary { display: inline-block; margin-bottom: .75rem; text-decoration: none; }
 #interaction { margin-top: 1.1rem; }
